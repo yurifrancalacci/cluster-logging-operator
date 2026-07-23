@@ -27,30 +27,42 @@ func ValidateApplication(spec obs.InputSpec) (conditions []metav1.Condition) {
 	var messages []string
 	if spec.Application.Excludes != nil {
 		for i, ex := range spec.Application.Excludes {
-			if !globRE.MatchString(ex.Namespace) {
-				messages = append(messages, fmt.Sprintf("excludes[%d].namespace", i))
-			}
-			if !globRE.MatchString(ex.Container) {
-				messages = append(messages, fmt.Sprintf("excludes[%d].container", i))
-			}
+			messages = append(messages, validateNamespaceContainerSpec("excludes", i, ex)...)
 		}
 	}
 	if spec.Application.Includes != nil {
 		for i, in := range spec.Application.Includes {
-			if !globRE.MatchString(in.Namespace) {
-				messages = append(messages, fmt.Sprintf("includes[%d].namespace", i))
-			}
-			if !globRE.MatchString(in.Container) {
-				messages = append(messages, fmt.Sprintf("includes[%d].container", i))
-			}
+			messages = append(messages, validateNamespaceContainerSpec("includes", i, in)...)
 		}
 	}
 	if len(messages) > 0 {
-		msg := fmt.Sprintf("globs must match %q for: %s", globRE, strings.Join(messages, ","))
+		msg := strings.Join(messages, "; ")
 		conditions = append(conditions, internalobs.NewConditionFromPrefix(obs.ConditionTypeValidInputPrefix, spec.Name, false, obs.ReasonValidationFailure, msg))
 	} else {
 		conditions = append(conditions, internalobs.NewConditionFromPrefix(obs.ConditionTypeValidInputPrefix, spec.Name, true, obs.ReasonValidationSuccess, fmt.Sprintf("input %q is valid", spec.Name)))
 	}
 
 	return conditions
+}
+
+func validateNamespaceContainerSpec(field string, index int, spec obs.NamespaceContainerSpec) []string {
+	var messages []string
+	prefix := fmt.Sprintf("%s[%d]", field, index)
+
+	if spec.NamespaceSelector != nil {
+		if spec.Namespace != "" {
+			messages = append(messages, fmt.Sprintf("%s: namespace and namespaceSelector are mutually exclusive", prefix))
+		}
+		if _, err := metav1.LabelSelectorAsSelector(spec.NamespaceSelector); err != nil {
+			messages = append(messages, fmt.Sprintf("%s.namespaceSelector: %v", prefix, err))
+		}
+	} else if !globRE.MatchString(spec.Namespace) {
+		messages = append(messages, fmt.Sprintf("globs must match %q for: %s.namespace", globRE, prefix))
+	}
+
+	if !globRE.MatchString(spec.Container) {
+		messages = append(messages, fmt.Sprintf("globs must match %q for: %s.container", globRE, prefix))
+	}
+
+	return messages
 }

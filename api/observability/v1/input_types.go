@@ -162,14 +162,24 @@ type Application struct {
 	Excludes []NamespaceContainerSpec `json:"excludes,omitempty"`
 }
 
+// +kubebuilder:validation:XValidation:rule="!has(self.namespace) || self.namespace == '' || !has(self.namespaceSelector)",message="namespace and namespaceSelector are mutually exclusive"
 type NamespaceContainerSpec struct {
 
 	// Namespace specs the namespace from which to collect logs
 	// Supports glob patterns and presumes "*" if omitted.
+	// Mutually exclusive with namespaceSelector.
 	//
 	// +kubebuilder:validation:Optional
 	// +operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Namespace Glob",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text"}
 	Namespace string `json:"namespace,omitempty"`
+
+	// NamespaceSelector selects namespaces by labels instead of by name glob.
+	// Supports standard Kubernetes matchLabels and matchExpressions.
+	// Mutually exclusive with namespace.
+	//
+	// +kubebuilder:validation:Optional
+	// +operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Namespace Selector",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:selector:core:v1:Namespace"}
+	NamespaceSelector *metav1.LabelSelector `json:"namespaceSelector,omitempty"`
 
 	// Container spec the containers from which to collect logs
 	// Supports glob patterns and presumes "*" if omitted.

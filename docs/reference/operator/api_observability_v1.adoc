@@ -61,6 +61,7 @@ Type:: object
 |networkPolicy|object|  Define the Network Policy for the Collector
 |nodeSelector|object|  Define nodes for scheduling the pods.
 |resources|object|  The resource requirements for the collector
+|terminationGracePeriodSeconds|int|  TerminationGracePeriodSeconds defines the termination grace period for collector pods in seconds. If not specified, the default is 10 seconds.
 |tolerations|array|  Define the tolerations the collector pods will accept
 |======================
 
@@ -651,6 +652,10 @@ Type:: object
 
 Type:: object
 
+=== .spec.collector.terminationGracePeriodSeconds
+
+Type:: int
+
 === .spec.collector.tolerations[]
 
 Type:: array
@@ -992,8 +997,40 @@ Type:: array
 |======================
 |Property|Type|Description
 |container|string|  Container spec the containers from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted.
-|namespace|string|  Namespace specs the namespace from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted.
+|namespace|string|  Namespace specs the namespace from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted. Mutually exclusive with namespaceSelector.
+|namespaceSelector|object|  NamespaceSelector selects namespaces by labels instead of by name glob. Supports standard Kubernetes matchLabels and matchExpressions. Mutually exclusive with namespace.
 |======================
+
+=== .spec.inputs[].application.excludes[].namespaceSelector
+
+Type:: object
+
+[options="header"]
+|======================
+|Property|Type|Description
+|matchExpressions|array|  *(optional)* matchExpressions is a list of label selector requirements. The requirements are ANDed.
+|matchLabels|object|  *(optional)* matchLabels is a map of pass:[{key,value}] pairs. A single pass:[{key,value}] in the matchLabels map is equivalent to an element of matchExpressions, whose key field is &#34;key&#34;, the operator is &#34;In&#34;, and the values array contains only &#34;value&#34;. The requirements are ANDed.
+|======================
+
+=== .spec.inputs[].application.excludes[].namespaceSelector.matchExpressions[]
+
+Type:: array
+
+[options="header"]
+|======================
+|Property|Type|Description
+|key|string|  key is the label key that the selector applies to.
+|operator|string|  operator represents a key&#39;s relationship to a set of values. Valid operators are In, NotIn, Exists and DoesNotExist.
+|values|array|  *(optional)* values is an array of string values. If the operator is In or NotIn, the values array must be non-empty. If the operator is Exists or DoesNotExist, the values array must be empty. This array is replaced during a strategic merge patch.
+|======================
+
+=== .spec.inputs[].application.excludes[].namespaceSelector.matchExpressions[].values[]
+
+Type:: array
+
+=== .spec.inputs[].application.excludes[].namespaceSelector.matchLabels
+
+Type:: object
 
 === .spec.inputs[].application.includes[]
 
@@ -1003,8 +1040,40 @@ Type:: array
 |======================
 |Property|Type|Description
 |container|string|  Container spec the containers from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted.
-|namespace|string|  Namespace specs the namespace from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted.
+|namespace|string|  Namespace specs the namespace from which to collect logs Supports glob patterns and presumes &#34;*&#34; if omitted. Mutually exclusive with namespaceSelector.
+|namespaceSelector|object|  NamespaceSelector selects namespaces by labels instead of by name glob. Supports standard Kubernetes matchLabels and matchExpressions. Mutually exclusive with namespace.
 |======================
+
+=== .spec.inputs[].application.includes[].namespaceSelector
+
+Type:: object
+
+[options="header"]
+|======================
+|Property|Type|Description
+|matchExpressions|array|  *(optional)* matchExpressions is a list of label selector requirements. The requirements are ANDed.
+|matchLabels|object|  *(optional)* matchLabels is a map of pass:[{key,value}] pairs. A single pass:[{key,value}] in the matchLabels map is equivalent to an element of matchExpressions, whose key field is &#34;key&#34;, the operator is &#34;In&#34;, and the values array contains only &#34;value&#34;. The requirements are ANDed.
+|======================
+
+=== .spec.inputs[].application.includes[].namespaceSelector.matchExpressions[]
+
+Type:: array
+
+[options="header"]
+|======================
+|Property|Type|Description
+|key|string|  key is the label key that the selector applies to.
+|operator|string|  operator represents a key&#39;s relationship to a set of values. Valid operators are In, NotIn, Exists and DoesNotExist.
+|values|array|  *(optional)* values is an array of string values. If the operator is In or NotIn, the values array must be non-empty. If the operator is Exists or DoesNotExist, the values array must be empty. This array is replaced during a strategic merge patch.
+|======================
+
+=== .spec.inputs[].application.includes[].namespaceSelector.matchExpressions[].values[]
+
+Type:: array
+
+=== .spec.inputs[].application.includes[].namespaceSelector.matchLabels
+
+Type:: object
 
 === .spec.inputs[].application.selector
 

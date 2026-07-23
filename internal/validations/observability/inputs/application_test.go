@@ -5,6 +5,7 @@ import (
 	. "github.com/onsi/gomega"
 	obs "github.com/openshift/cluster-logging-operator/api/observability/v1"
 	. "github.com/openshift/cluster-logging-operator/test/matchers"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("#ValidateApplication", func() {
@@ -114,6 +115,51 @@ var _ = Describe("#ValidateApplication", func() {
 				},
 			}
 			Expect(ValidateApplication(input)).To(HaveCondition(expConditionTypeRE, true, obs.ReasonValidationSuccess, `input.*is valid`))
+		})
+		It("should reject namespace and namespaceSelector together", func() {
+			input.Application.Includes = []obs.NamespaceContainerSpec{
+				{
+					Namespace: "foo",
+					NamespaceSelector: &metav1.LabelSelector{
+						MatchLabels: map[string]string{"team": "frontend"},
+					},
+				},
+			}
+			Expect(ValidateApplication(input)).To(HaveCondition(expConditionTypeRE, false, obs.ReasonValidationFailure, `mutually exclusive`))
+		})
+		It("should accept namespaceSelector with matchLabels", func() {
+			input.Application.Includes = []obs.NamespaceContainerSpec{
+				{
+					NamespaceSelector: &metav1.LabelSelector{
+						MatchLabels: map[string]string{"team": "frontend"},
+					},
+				},
+			}
+			Expect(ValidateApplication(input)).To(HaveCondition(expConditionTypeRE, true, obs.ReasonValidationSuccess, `input.*is valid`))
+		})
+		It("should accept namespaceSelector with matchExpressions", func() {
+			input.Application.Excludes = []obs.NamespaceContainerSpec{
+				{
+					NamespaceSelector: &metav1.LabelSelector{
+						MatchExpressions: []metav1.LabelSelectorRequirement{
+							{Key: "environment", Operator: metav1.LabelSelectorOpIn, Values: []string{"prod"}},
+						},
+					},
+				},
+			}
+			Expect(ValidateApplication(input)).To(HaveCondition(expConditionTypeRE, true, obs.ReasonValidationSuccess, `input.*is valid`))
+		})
+		It("should reject invalid namespaceSelector", func() {
+			input.Application.Includes = []obs.NamespaceContainerSpec{
+				{
+					NamespaceSelector: &metav1.LabelSelector{
+						MatchExpressions: []metav1.LabelSelectorRequirement{
+							{Key: "environment", Operator: "BadOperator", Values: []string{"prod"}},
+						},
+					},
+				},
+			}
+			Expect(ValidateApplication(input)).To(HaveCondition(expConditionTypeRE, false, obs.ReasonValidationFailure, `namespaceSelector`))
 		})
 	})
 })

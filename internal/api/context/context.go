@@ -20,6 +20,10 @@ type ForwarderContext struct {
 	// Forwarder is the ClusterLogForwarder to be reconciled
 	Forwarder *obs.ClusterLogForwarder
 
+	// ResolvedSpec is the forwarder spec with namespaceSelector entries expanded to namespace names.
+	// Nil means resolution has not been performed; callers should use Forwarder.Spec.
+	ResolvedSpec *obs.ClusterLogForwarderSpec
+
 	// Secrets a map of secrets spec'd by the forwarder
 	Secrets map[string]*corev1.Secret
 

@@ -13,6 +13,7 @@ import (
 	obsruntime "github.com/openshift/cluster-logging-operator/internal/runtime/observability"
 	framework "github.com/openshift/cluster-logging-operator/test/framework/e2e"
 	testruntime "github.com/openshift/cluster-logging-operator/test/runtime/observability"
+	corev1 "k8s.io/api/core/v1"
 )
 
 // These tests exist as e2e because vector interacts directly with the API server
@@ -276,6 +277,190 @@ var _ = Describe("[e2e][InputSelection]", func() {
 				containers := receiver.ListContainers()
 				Expect(containers).ToNot(BeEmpty(), "Exp. to collect some logs")
 				Expect(containers).To(Not(HaveEach(MatchRegexp("^log-.*$"))))
+			}),
+	)
+
+	var _ = DescribeTable("namespace label selection", func(input obs.InputSpec, verify func(frontendNS, backendNS, unlabeledNS string)) {
+		e2e = framework.NewE2ETestFramework()
+		forwarder := obsruntime.NewClusterLogForwarder(e2e.CreateTestNamespace(), "my-log-collector", runtime.Initialize)
+		forwarder.Name = "my-log-collector"
+
+		const nsTeamLabel = "logging-team"
+		setTeamLabel := func(value string) func(*corev1.Namespace) {
+			return func(ns *corev1.Namespace) {
+				if ns.Labels == nil {
+					ns.Labels = map[string]string{}
+				}
+				ns.Labels[nsTeamLabel] = value
+			}
+		}
+		frontendNS := e2e.CreateTestNamespace(setTeamLabel(valueFrontend))
+		backendNS := e2e.CreateTestNamespace(setTeamLabel(valueBackend))
+		unlabeledNS := e2e.CreateTestNamespace()
+
+		for componentName, namespace := range map[string]string{
+			valueFrontend: frontendNS,
+			valueBackend:  backendNS,
+			valueMiddle:   unlabeledNS,
+		} {
+			options := framework.NewDefaultLogGeneratorOptions()
+			options.Labels = map[string]string{
+				"testtype": "myinfra",
+				component:  componentName,
+			}
+			if err := e2e.DeployLogGeneratorWithNamespace(namespace, logGeneratorNameFn(componentName), options); err != nil {
+				Fail(fmt.Sprintf("Timed out waiting for the log generator to deploy: %v", err))
+			}
+		}
+
+		receiver, err = e2e.DeployHttpReceiver(forwarder.Namespace)
+		Expect(err).To(BeNil())
+		sa, err := e2e.BuildAuthorizationFor(forwarder.Namespace, forwarder.Name).
+			AllowClusterRole("collect-application-logs").
+			AllowClusterRole("collect-infrastructure-logs").
+			AllowClusterRole("collect-audit-logs").
+			Create()
+		Expect(err).To(BeNil())
+		forwarder.Spec.ServiceAccount.Name = sa.Name
+		testruntime.NewClusterLogForwarderBuilder(forwarder).
+			FromInputName("myinput", func(spec *obs.InputSpec) {
+				spec.Type = input.Type
+				spec.Application = input.Application
+			}).ToHttpOutput(func(spec *obs.OutputSpec) {
+			spec.HTTP.URL = receiver.ClusterLocalEndpoint()
+		})
+		if err := e2e.CreateObservabilityClusterLogForwarder(forwarder); err != nil {
+			Fail(fmt.Sprintf("Unable to create an instance of logforwarder: %v", err))
+		}
+		if err := e2e.WaitForDaemonSet(forwarder.Namespace, forwarder.Name); err != nil {
+			Fail(fmt.Sprintf("Failed waiting for collector to be ready: %v", err))
+		}
+		verify(frontendNS, backendNS, unlabeledNS)
+	},
+		Entry("application inputs should only collect from namespaces matched by matchLabels",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Includes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{"logging-team": valueFrontend},
+							},
+						},
+					},
+				}},
+			func(frontendNS, _, _ string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).To(HaveEach(Equal(frontendNS)))
+			}),
+		Entry("application inputs should only collect from namespaces matched by matchExpressions In",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Includes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchExpressions: []metav1.LabelSelectorRequirement{
+									{Key: "logging-team", Operator: metav1.LabelSelectorOpIn, Values: []string{valueFrontend}},
+								},
+							},
+						},
+					},
+				}},
+			func(frontendNS, _, _ string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).To(HaveEach(Equal(frontendNS)))
+			}),
+		Entry("application inputs should only collect from namespaces matched by matchExpressions NotIn",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Includes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchExpressions: []metav1.LabelSelectorRequirement{
+									{Key: "logging-team", Operator: metav1.LabelSelectorOpNotIn, Values: []string{valueFrontend}},
+								},
+							},
+						},
+					},
+				}},
+			func(frontendNS, backendNS, unlabeledNS string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).ToNot(ContainElement(frontendNS))
+				Expect(namespaces).To(ContainElement(backendNS))
+				Expect(namespaces).To(ContainElement(unlabeledNS))
+			}),
+		Entry("application inputs should only collect from namespaces matched by matchExpressions Exists",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Includes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchExpressions: []metav1.LabelSelectorRequirement{
+									{Key: "logging-team", Operator: metav1.LabelSelectorOpExists},
+								},
+							},
+						},
+					},
+				}},
+			func(frontendNS, backendNS, unlabeledNS string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).To(ContainElement(frontendNS))
+				Expect(namespaces).To(ContainElement(backendNS))
+				Expect(namespaces).ToNot(ContainElement(unlabeledNS))
+			}),
+		Entry("application inputs should not collect from namespaces excluded by namespaceSelector",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Excludes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{"logging-team": valueFrontend},
+							},
+						},
+					},
+				}},
+			func(frontendNS, backendNS, unlabeledNS string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).ToNot(ContainElement(frontendNS))
+				Expect(namespaces).To(ContainElement(backendNS))
+				Expect(namespaces).To(ContainElement(unlabeledNS))
+			}),
+		Entry("application inputs should apply include and exclude namespaceSelectors together",
+			obs.InputSpec{
+				Type: obs.InputTypeApplication,
+				Application: &obs.Application{
+					Includes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchExpressions: []metav1.LabelSelectorRequirement{
+									{Key: "logging-team", Operator: metav1.LabelSelectorOpExists},
+								},
+							},
+						},
+					},
+					Excludes: []obs.NamespaceContainerSpec{
+						{
+							NamespaceSelector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{"logging-team": valueBackend},
+							},
+						},
+					},
+				}},
+			func(frontendNS, backendNS, unlabeledNS string) {
+				namespaces := receiver.ListNamespaces()
+				Expect(namespaces).ToNot(BeEmpty(), "Exp. to collect some logs")
+				Expect(namespaces).To(HaveEach(Equal(frontendNS)))
+				Expect(namespaces).ToNot(ContainElement(backendNS))
+				Expect(namespaces).ToNot(ContainElement(unlabeledNS))
 			}),
 	)
 })

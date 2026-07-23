@@ -20,6 +20,7 @@ import (
 	internalcontext "github.com/openshift/cluster-logging-operator/internal/api/context"
 	internalinit "github.com/openshift/cluster-logging-operator/internal/api/initialize"
 	internalobs "github.com/openshift/cluster-logging-operator/internal/api/observability"
+	"github.com/openshift/cluster-logging-operator/internal/api/observability/namespaces"
 	"github.com/openshift/cluster-logging-operator/internal/auth"
 	"github.com/openshift/cluster-logging-operator/internal/collector"
 	"github.com/openshift/cluster-logging-operator/internal/factory"
@@ -101,6 +102,12 @@ func (r *ClusterLogForwarderReconciler) Reconcile(_ context.Context, req ctrl.Re
 	readyCond.Status = obsv1.ConditionFalse
 	if cxt, err = initialize(cxt); err != nil {
 		readyCond.Reason = obsv1.ReasonInitializationFailed
+		readyCond.Message = err.Error()
+		return defaultRequeue, nil
+	}
+
+	if cxt, err = resolveForwarderSpec(cxt); err != nil {
+		readyCond.Reason = obsv1.ReasonValidationFailure
 		readyCond.Message = err.Error()
 		return defaultRequeue, nil
 	}
@@ -234,6 +241,10 @@ func (r *ClusterLogForwarderReconciler) SetupWithManager(mgr ctrl.Manager) error
 			handler.EnqueueRequestsFromMapFunc(r.mapAPIServerToClusterLogForwarders),
 			builder.WithPredicates(tls.APIServerTLSProfileChangedPredicate(true)),
 		).
+		Watches(
+			&corev1.Namespace{},
+			handler.EnqueueRequestsFromMapFunc(r.mapNamespaceToClusterLogForwarders),
+		).
 		Complete(r)
 }
 
@@ -260,6 +271,41 @@ func (r *ClusterLogForwarderReconciler) mapAPIServerToClusterLogForwarders(ctx c
 		})
 	}
 	log.V(2).Info("APIServer TLS profile changed, enqueuing ClusterLogForwarders", "count", len(requests))
+	return requests
+}
+
+func resolveForwarderSpec(cxt internalcontext.ForwarderContext) (internalcontext.ForwarderContext, error) {
+	resolved, err := namespaces.ResolveNamespaceSelectors(context.TODO(), cxt.Reader, cxt.Forwarder.Spec)
+	if err != nil {
+		return cxt, err
+	}
+	cxt.ResolvedSpec = &resolved
+	return cxt, nil
+}
+
+// mapNamespaceToClusterLogForwarders enqueues ClusterLogForwarders that use namespaceSelector in application inputs.
+func (r *ClusterLogForwarderReconciler) mapNamespaceToClusterLogForwarders(ctx context.Context, _ client.Object) []ctrl.Request {
+	clfList := &obsv1.ClusterLogForwarderList{}
+	if err := r.NewForwarderContext().Client.List(ctx, clfList); err != nil {
+		log.Error(err, "Failed to list ClusterLogForwarders")
+		return nil
+	}
+
+	requests := make([]ctrl.Request, 0)
+	for _, clf := range clfList.Items {
+		if !namespaces.HasNamespaceSelector(clf.Spec) {
+			continue
+		}
+		requests = append(requests, ctrl.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      clf.Name,
+				Namespace: clf.Namespace,
+			},
+		})
+	}
+	if len(requests) > 0 {
+		log.V(2).Info("Namespace changed, enqueuing ClusterLogForwarders with namespaceSelector", "count", len(requests))
+	}
 	return requests
 }
 

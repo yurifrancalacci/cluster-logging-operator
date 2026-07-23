@@ -250,10 +250,19 @@ spec:
       - description: |-
           Namespace specs the namespace from which to collect logs
           Supports glob patterns and presumes "*" if omitted.
+          Mutually exclusive with namespaceSelector.
         displayName: Namespace Glob
         path: inputs[0].application.excludes[0].namespace
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:text
+      - description: |-
+          NamespaceSelector selects namespaces by labels instead of by name glob.
+          Supports standard Kubernetes matchLabels and matchExpressions.
+          Mutually exclusive with namespace.
+        displayName: Namespace Selector
+        path: inputs[0].application.excludes[0].namespaceSelector
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:selector:core:v1:Namespace
       - description: |-
           Includes is the set of namespaces and containers to include when collecting logs.
 
@@ -270,10 +279,19 @@ spec:
       - description: |-
           Namespace specs the namespace from which to collect logs
           Supports glob patterns and presumes "*" if omitted.
+          Mutually exclusive with namespaceSelector.
         displayName: Namespace Glob
         path: inputs[0].application.includes[0].namespace
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:text
+      - description: |-
+          NamespaceSelector selects namespaces by labels instead of by name glob.
+          Supports standard Kubernetes matchLabels and matchExpressions.
+          Mutually exclusive with namespace.
+        displayName: Namespace Selector
+        path: inputs[0].application.includes[0].namespaceSelector
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:selector:core:v1:Namespace
       - description: |-
           Selector for logs from pods with matching labels.
 

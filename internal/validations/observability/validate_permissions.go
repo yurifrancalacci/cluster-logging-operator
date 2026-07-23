@@ -47,7 +47,13 @@ func ValidatePermissions(context internalcontext.ForwarderContext) {
 		return
 	}
 	// If SA present, validate permissions based off spec'd CLF inputs
-	clfInputs, hasReceiverInputs := gatherPipelineInputs(*clf)
+	spec := clf.Spec
+	if context.ResolvedSpec != nil {
+		spec = *context.ResolvedSpec
+	}
+	clfForPermissions := *clf
+	clfForPermissions.Spec = spec
+	clfInputs, hasReceiverInputs := gatherPipelineInputs(clfForPermissions)
 	if err = validateServiceAccountPermissions(k8sClient, clfInputs, hasReceiverInputs, *serviceAccount, clf.Namespace, clf.Name); err != nil {
 		internalobs.SetCondition(&clf.Status.Conditions,
 			internalobs.NewCondition(obs.ConditionTypeAuthorized, obs.ConditionFalse, obs.ReasonClusterRoleMissing, err.Error()))

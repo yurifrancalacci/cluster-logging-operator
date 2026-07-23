@@ -2,6 +2,7 @@ package otlp
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -15,6 +16,11 @@ import (
 	obstestruntime "github.com/openshift/cluster-logging-operator/test/runtime/observability"
 	"golang.org/x/exp/maps"
 )
+
+// dedotLabelKey mirrors ViaQ VRL replace(key, r'[\./]', "_") applied before OTLP export.
+func dedotLabelKey(key string) string {
+	return strings.NewReplacer(".", "_", "/", "_").Replace(key)
+}
 
 var _ = Describe("[Functional][Outputs][OTLP] Functional tests", func() {
 	const (
@@ -95,7 +101,7 @@ var _ = Describe("[Functional][Outputs][OTLP] Functional tests", func() {
 				otlp.OpenshiftClusterID:      MatchRegexp(".*"),
 			}
 			for key, value := range framework.Pod.Labels {
-				expResourceAttributes[fmt.Sprintf("k8s.pod.label.%s", key)] = BeEquivalentTo(value)
+				expResourceAttributes[fmt.Sprintf("k8s.pod.label.%s", dedotLabelKey(key))] = BeEquivalentTo(value)
 			}
 			for key, value := range openShiftLabels {
 				expResourceAttributes[fmt.Sprintf("openshift.label.%s", key)] = BeEquivalentTo(value)

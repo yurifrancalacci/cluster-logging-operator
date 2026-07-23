@@ -94,7 +94,11 @@ func ReconcileCollector(context internalcontext.ForwarderContext, pollInterval, 
 	}
 
 	var collectorConfig string
-	if collectorConfig, err = GenerateConfig(context.Client, *context.Forwarder, *resourceNames, context.Secrets, options); err != nil {
+	clf := *context.Forwarder
+	if context.ResolvedSpec != nil {
+		clf.Spec = *context.ResolvedSpec
+	}
+	if collectorConfig, err = GenerateConfig(context.Client, clf, *resourceNames, context.Secrets, options); err != nil {
 		log.V(9).Error(err, "collector.GenerateConfig")
 		return err
 	}

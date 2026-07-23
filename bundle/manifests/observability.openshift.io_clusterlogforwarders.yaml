@@ -1488,8 +1488,62 @@ spec:
                                 description: |-
                                   Namespace specs the namespace from which to collect logs
                                   Supports glob patterns and presumes "*" if omitted.
+                                  Mutually exclusive with namespaceSelector.
                                 type: string
+                              namespaceSelector:
+                                description: |-
+                                  NamespaceSelector selects namespaces by labels instead of by name glob.
+                                  Supports standard Kubernetes matchLabels and matchExpressions.
+                                  Mutually exclusive with namespace.
+                                properties:
+                                  matchExpressions:
+                                    description: matchExpressions is a list of label
+                                      selector requirements. The requirements are
+                                      ANDed.
+                                    items:
+                                      description: |-
+                                        A label selector requirement is a selector that contains values, a key, and an operator that
+                                        relates the key and values.
+                                      properties:
+                                        key:
+                                          description: key is the label key that the
+                                            selector applies to.
+                                          type: string
+                                        operator:
+                                          description: |-
+                                            operator represents a key's relationship to a set of values.
+                                            Valid operators are In, NotIn, Exists and DoesNotExist.
+                                          type: string
+                                        values:
+                                          description: |-
+                                            values is an array of string values. If the operator is In or NotIn,
+                                            the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                            the values array must be empty. This array is replaced during a strategic
+                                            merge patch.
+                                          items:
+                                            type: string
+                                          type: array
+                                      required:
+                                      - key
+                                      - operator
+                                      type: object
+                                    type: array
+                                  matchLabels:
+                                    additionalProperties:
+                                      type: string
+                                    description: |-
+                                      matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                                      map is equivalent to an element of matchExpressions, whose key field is "key", the
+                                      operator is "In", and the values array contains only "value". The requirements are ANDed.
+                                    type: object
+                                type: object
+                                x-kubernetes-map-type: atomic
                             type: object
+                            x-kubernetes-validations:
+                            - message: namespace and namespaceSelector are mutually
+                                exclusive
+                              rule: '!has(self.namespace) || self.namespace == ''''
+                                || !has(self.namespaceSelector)'
                           type: array
                         includes:
                           description: |-
@@ -1507,8 +1561,62 @@ spec:
                                 description: |-
                                   Namespace specs the namespace from which to collect logs
                                   Supports glob patterns and presumes "*" if omitted.
+                                  Mutually exclusive with namespaceSelector.
                                 type: string
+                              namespaceSelector:
+                                description: |-
+                                  NamespaceSelector selects namespaces by labels instead of by name glob.
+                                  Supports standard Kubernetes matchLabels and matchExpressions.
+                                  Mutually exclusive with namespace.
+                                properties:
+                                  matchExpressions:
+                                    description: matchExpressions is a list of label
+                                      selector requirements. The requirements are
+                                      ANDed.
+                                    items:
+                                      description: |-
+                                        A label selector requirement is a selector that contains values, a key, and an operator that
+                                        relates the key and values.
+                                      properties:
+                                        key:
+                                          description: key is the label key that the
+                                            selector applies to.
+                                          type: string
+                                        operator:
+                                          description: |-
+                                            operator represents a key's relationship to a set of values.
+                                            Valid operators are In, NotIn, Exists and DoesNotExist.
+                                          type: string
+                                        values:
+                                          description: |-
+                                            values is an array of string values. If the operator is In or NotIn,
+                                            the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                            the values array must be empty. This array is replaced during a strategic
+                                            merge patch.
+                                          items:
+                                            type: string
+                                          type: array
+                                      required:
+                                      - key
+                                      - operator
+                                      type: object
+                                    type: array
+                                  matchLabels:
+                                    additionalProperties:
+                                      type: string
+                                    description: |-
+                                      matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                                      map is equivalent to an element of matchExpressions, whose key field is "key", the
+                                      operator is "In", and the values array contains only "value". The requirements are ANDed.
+                                    type: object
+                                type: object
+                                x-kubernetes-map-type: atomic
                             type: object
+                            x-kubernetes-validations:
+                            - message: namespace and namespaceSelector are mutually
+                                exclusive
+                              rule: '!has(self.namespace) || self.namespace == ''''
+                                || !has(self.namespaceSelector)'
                           type: array
                         selector:
                           description: |-

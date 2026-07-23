@@ -249,6 +249,29 @@ var _ = Describe("inputs", func() {
 		},
 			"application_with_matchLabels.toml",
 		),
+		Entry("with an application that includes resolved namespace selector matches", obs.InputSpec{
+			Name: "my-app",
+			Type: obs.InputTypeApplication,
+			Application: &obs.Application{
+				Includes: []obs.NamespaceContainerSpec{
+					{Namespace: "frontend-a"},
+					{Namespace: "frontend-b"},
+				},
+			},
+		},
+			"application_with_namespace_selector_includes.toml",
+		),
+		Entry("with an application that excludes resolved namespace selector matches", obs.InputSpec{
+			Name: "my-app",
+			Type: obs.InputTypeApplication,
+			Application: &obs.Application{
+				Excludes: []obs.NamespaceContainerSpec{
+					{Namespace: "excluded-ns"},
+				},
+			},
+		},
+			"application_with_namespace_selector_excludes.toml",
+		),
 		Entry("with an infrastructure input should generate a container and journal source", obs.InputSpec{
 			Name: string(obs.InputTypeInfrastructure),
 			Type: obs.InputTypeInfrastructure,
